@@ -27,6 +27,10 @@ h1{font-size:22px;font-weight:600;margin:0;text-wrap:balance}
 .gr .ico{font-size:22px;line-height:1;flex:none}
 .gr .tx{display:flex;flex-direction:column;min-width:0}
 .gr small{font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.cell{position:relative;display:flex;min-width:0}
+.cell>button:first-child{flex:1;min-width:0;padding-right:30px}
+.cell .minus{all:unset;cursor:pointer;position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:50%;background:#ffffff;color:var(--c);font-size:16px;line-height:22px;text-align:center;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.14)}
+.cell .minus:focus-visible{outline:2px solid var(--c)}
 .un{all:unset;cursor:pointer;font-size:12px;color:var(--muted);padding:6px 2px;margin-top:6px;display:inline-block}
 .un:focus-visible{outline:2px solid var(--c)}
 .dl{font-size:12px;color:var(--muted);margin-top:4px;font-variant-numeric:tabular-nums}
@@ -74,12 +78,12 @@ var SEC=[
 {id:'hyd',name:'Hydration',c:'#2a8fc4',stages:['🏜️','🌵','🌧️','💧','🌊'],goal:560,daily:80,unit:'oz',items:[
   ['water','Water','💧',12],['milk','Milk','🥛',8],['diet','Diet','🥤',6],['soda','Soda','🥤',2],['beer','Beer','🍺',4]]},
 {id:'create',name:'Creative',c:'#c25a9a',stages:['⭐','🌟','💫','✨','🎇'],goal:240,unit:'min',items:[
-  ['pat','Patterns & Illustrations','🎨',20],['write','Writing','✍️',20],['journal','Journaling','📓',20],['artist','Artist Dates','🎟️',30],['learn','Learning','🧠',60]]},
+  ['pat','Patterns & Illustrations','🎨',20],['write','Writing','✍️',20],['journal','Journaling','📓',20],['artist','Artist Dates','🎟️',30],['explore','Explore','🦋',20]]},
 {id:'care',name:'Care',c:'#1f9e9a',stages:['🤍','🩵','💜','🩷','❤️'],items:[
   ['bfast','Breakfast','🍳',1],['lunch','Lunch','🥪',1],['cook','Cook','🍲',1],['cuddle','Cuddle','🫂',1],['floss','Floss','🦷',1],['sun','Sunscreen & Lotion','😎',1]]},
 {id:'auth',name:'Authority Building',c:'#f09300',stages:['🪹','🌱','🌿','🪴','🌳','🚀'],items:[
   ['prem','Premise post','💡',1],['news','Newsletter session (30 min)','📝',30],['art','Article session (30 min)','📝',30],['rec','Record podcast (30 min)','🎙️',30],['ship','Ship','🚀',1]]},
-{id:'tend',name:'Tend',c:'#3d9a5f',stages:['🪵','🕯️','🪔','🔥','☀️'],goal:4,items:[
+{id:'tend',name:'Tend',c:'#3d9a5f',stages:['🪵','🕯️','🪔','🔥','☀️'],goal:6,items:[
   ['net','Network Dashboard','🤝',1],['sales','Sacred Sales Hour','⏳',1],['book','Bookkeeping','🧾',1],['mile','Mileage','🚗',1],['track','Tracker Updates','📊',1],['aer','AER Session','🎯',1]]}
 ];
 
@@ -97,19 +101,22 @@ function persist(){try{localStorage.setItem('habits-v1',JSON.stringify({log:log,
 function add(s,i,a){
   if(s==='sleep'&&i==='cue'&&sum('sleep',weekKeys,'cue')>=7)return;
   if(s==='sleep'&&(i==='partial'||i==='full')&&sum('sleep',weekKeys,'partial')+sum('sleep',weekKeys,'full')>=7)return;
+  if(s==='care'&&i!=='cuddle'&&sum('care',weekKeys,i)>=7)return;
   if(!log[todayKey])log[todayKey]={};
   if(!log[todayKey][s])log[todayKey][s]={};
   log[todayKey][s][i]=(log[todayKey][s][i]||0)+a;
   hist.push([todayKey,s,i,a]);
   persist();render();
 }
-function undo(s){
+function unTap(s,i){
+  var cur=log[todayKey]&&log[todayKey][s];
+  var v=cur&&cur[i];
+  if(!v)return;
+  var sec=SEC.filter(function(x){return x.id===s;})[0];
+  var item=sec.items.filter(function(x){return x[0]===i;})[0];
+  cur[i]=Math.max(0,v-item[3]);
   for(var j=hist.length-1;j>=0;j--){
-    if(hist[j][1]===s){
-      var e=hist.splice(j,1)[0];
-      log[e[0]][e[1]][e[2]]-=e[3];
-      break;
-    }
+    if(hist[j][0]===todayKey&&hist[j][1]===s&&hist[j][2]===i){hist.splice(j,1);break;}
   }
   persist();render();
 }
@@ -126,7 +133,7 @@ function fracFor(sec,keys){
   }
   if(sec.id==='auth'){
     var mins=g('news')+g('art')+g('rec');
-    return 0.70*Math.min(mins/120,1)+0.25*Math.min(g('ship'),1)+0.05*Math.min(g('prem'),1);
+    return 0.70*Math.min(mins/120,1)+0.25*Math.min(g('ship'),1)+0.05*Math.min(g('prem')/2,1);
   }
   if(sec.id==='care'){
     return (Math.min(g('bfast')/3,1)+Math.min(g('lunch')/3,1)+Math.min(g('cook')/2,1)+Math.min(g('floss')/5,1)+Math.min(g('cuddle')/3,1)+Math.min(g('sun')/5,1))/6;
@@ -142,14 +149,14 @@ function score(sec){
   }
   if(sec.id==='auth'){
     var mins=g('news')+g('art')+g('rec');
-    return {f:fracFor(sec,weekKeys),txt:'Writing '+(Math.round(mins/6)/10)+'/2 hrs · Ship '+g('ship')+'/1 · Premise '+g('prem')+'/1'};
+    return {f:fracFor(sec,weekKeys),txt:'Writing '+(Math.round(mins/6)/10)+'/2 hrs · Ship '+g('ship')+'/1 · Premise '+g('prem')+'/2'};
   }
   if(sec.id==='care'){
     var b=g('bfast'),l=g('lunch'),ck=g('cook'),fl=g('floss');
     return {f:fracFor(sec,weekKeys),txt:'B '+b+'/3 · L '+l+'/3 · C '+ck+'/2 · F '+fl+'/5 · Cu '+g('cuddle')+'/3 · SL '+g('sun')+'/5'};
   }
   var n=allSum(sec,weekKeys);
-  if(sec.id==='tend')return {f:fracFor(sec,weekKeys),txt:n+'/4 sessions'};
+  if(sec.id==='tend')return {f:fracFor(sec,weekKeys),txt:n+'/'+sec.goal+' sessions'};
   if(sec.id==='hyd')return {f:fracFor(sec,weekKeys),txt:n+'/'+sec.goal+' oz'};
   return {f:fracFor(sec,weekKeys),txt:(Math.round(n/6)/10)+'/'+(sec.goal/60)+' hours'};
 }
@@ -169,14 +176,13 @@ function card(sec){
     else if(sec.unit==='min')sub=it[3]+' min · '+(amt/it[3]);
     else if(sec.id==='auth'&&it[3]===30)sub=(amt/30)+' sessions';
     else sub=String(amt);
-    return '<button data-s="'+sec.id+'" data-i="'+it[0]+'" data-a="'+it[3]+'"><span class="ico" aria-hidden="true">'+it[2]+'</span><span class="tx">'+it[1]+'<small>'+sub+'</small></span></button>';
+    return '<div class="cell"><button data-s="'+sec.id+'" data-i="'+it[0]+'" data-a="'+it[3]+'"><span class="ico" aria-hidden="true">'+it[2]+'</span><span class="tx">'+it[1]+'<small>'+sub+'</small></span></button><button class="minus" data-minus-s="'+sec.id+'" data-minus-i="'+it[0]+'" aria-label="Undo one '+it[1]+' tap">−</button></div>';
   }).join('');
   return '<section class="card" style="--c:'+sec.c+'">'
     +'<div class="hd"><span class="badge"><span class="stage" aria-hidden="true">'+sec.stages[st]+'</span></span><h2>'+sec.name+'</h2><span class="tot">'+r.txt+'</span></div>'
     +extra
     +'<div class="bar"><div style="width:'+pct(r.f)+'%"></div></div>'
     +'<div class="gr">'+btns+'</div>'
-    +'<button class="un" data-undo="'+sec.id+'">Undo last</button>'
     +'</section>';
 }
 
@@ -268,7 +274,7 @@ document.getElementById('app').addEventListener('click',function(e){
   if(!b)return;
   if(b.dataset.nav){monthOffset=Math.min(0,monthOffset+Number(b.dataset.nav));render();return;}
   if(b.dataset.per){per=b.dataset.per;render();return;}
-  if(b.dataset.undo){undo(b.dataset.undo);return;}
+  if(b.dataset.minusS){unTap(b.dataset.minusS,b.dataset.minusI);return;}
   if(b.dataset.s){add(b.dataset.s,b.dataset.i,Number(b.dataset.a));}
 });
 
